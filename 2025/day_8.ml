@@ -26,6 +26,8 @@ let tdata = String.split_on_char '\n'
 425,690,689"
 let expected = 40 
 
+let prod l1 l2 =
+    l1 |> List.map (fun x -> List.map (fun y -> (x, y)) l2 ) |> List.concat
 
 type pt = int * int * int
 
@@ -157,7 +159,87 @@ let connect (t: pt array)  : int  =
     x1*x2
 
 
+(* Part 2 faster: divide space as a grid N x N x N.
+   each cell (i, j, k) contains the list of points inside it.
+   To find the nearest neighbour of (x, y, z), 
+   search cells of distance 0, then 1, then 2, etc... *)
         
+let connect_broken (grid_min: int) (grid_max: int) (grid_size: int) (t: pt array)  : int  =
+    let n = Array.length t in
+    let uf = Array.init n (Fun.id) in
+    let dist a b =
+        sqeucl t.(a) t.(b)
+    in
+
+    let grid = Array.make grid_size (Array.make_matrix grid_size grid_size []) in
+
+    let get_ijk (x, y, z) =
+        (x - grid_min) * grid_size / grid_max - grid_min,
+        (y - grid_min) * grid_size / grid_max - grid_min,
+        (z - grid_min) * grid_size / grid_max - grid_min
+    in
+
+
+    Array.iteri (fun a p -> 
+        let i, j, k = get_ijk p in
+        grid.(i).(j).(k) <- a :: grid.(i).(j).(k)
+    ) t;
+
+    (* return list of all cells exactly d or d+1 cells away
+       from i j k. *)
+
+    let sphere (d: int) = 
+        let rd = List.init (2*d+1) (fun z -> z - d) in
+        let triples = prod (prod rd rd) rd |> List.map (fun ((i, j),k) -> (i, j, k)) in
+        triples |> List.filter (fun (i, j, k) -> max (max (abs i) (abs j)) (abs k) = d || max (max (abs i) (abs j)) (abs k) = d + 1)
+    in
+    let grid_neighbours (d: int) (i: int) (j: int) (k: int) : (int * int * int) list =
+        sphere d |> List.map (fun (di, dj, dk) -> (i+di, j+dj, k+dk))
+        |> List.filter (fun (i, j, k) -> 
+            0 <= i && i < grid_size && 0 <= j && j < grid_size && 0 <= k && k < grid_size
+        )
+    in
+
+    let find_closest_to thresh a =
+        let x, y, z = t.(a) in
+        let i, j, k = get_ijk (x, y, z) in
+        let rec find_from_dist d = 
+            let candidats = grid_neighbours d i j k 
+                |> List.map (fun (i', j', k') -> grid.(i').(j').(k'))
+                |> List.concat |> List.filter (fun b -> b <> a && find uf a <> find uf b)
+            in
+            match candidats with 
+            | [] -> find_from_dist (d+1)
+            | _ -> List.sort (fun b b' -> compare (dist a b) (dist a b')) candidats |> List.hd
+        in find_from_dist 0
+    in        
+
+    let find_closest_pair (thresh: int) =
+        let dist, a, b = List.init n (Fun.id) |> List.map (fun a -> (a, find_closest_to thresh a))
+        |> List.map (fun (a, b) -> (dist a b, a, b)) |> List.sort compare
+        |> List.hd
+        in (a, b)    
+    in    
+
+    let connect_uf k =
+        let res = ref ((0, 0, 0),(0, 0, 0)) in
+        for c = 0 to k-1 do
+            let (i, j) = find_closest_pair 100000 in
+            if find uf i <> find uf j then begin
+                res := (t.(i), t.(j));
+                let xi, yi, zi = t.(i) in
+                let xj, yj, zj = t.(j) in
+                Printf.printf "[%3d]Connecting %d (%d, %d, %d) and %d (%d, %d, %d)\n" c i xi yi zi j xj yj zj;
+                let pi, pj = find uf i, find uf j in
+                Printf.printf "[%3d]They were in circuits %d and %d\n" c pi pj;
+                flush stdout;
+                union uf i j
+            end
+        done;
+        !res
+    in
+    let ((x1, _, _), (x2, _, _)) = connect_uf (n-1) in
+    x1*x2
 
 
 
@@ -165,7 +247,7 @@ let day_8 (data: string list) =
     data |> List.map (String.split_on_char ',') |>
     List.map (List.map int_of_string)
     |> List.map (fun (x::y::z::_) -> (x, y, z))
-    |> Array.of_list |> connect
+    |> Array.of_list |> connect 
 
 let main () =
     let sol = if test then -1 else day_8 data in

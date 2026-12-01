@@ -51,9 +51,12 @@ def get_input(day, stripped=True, split=True):
         print(f"Day {day} not found, downloading")
         r = requests.get(uri, cookies={'session': session_id})
         res = r.text
+        res = res.replace("\r", "")
         if "Please don't repeatedly" in res:
             print("Not yet available")
             return None
+        if "Puzzle inputs differ by user" in res:
+            print("Log in error")
         f = open(fn, 'w')
         f.write(res)
         f.close()
@@ -62,6 +65,7 @@ def get_input(day, stripped=True, split=True):
         return res
     lines = res.split('\n')
 
+    lines = [l.replace("\r","") for l in lines]
     if stripped:
         lines = [l.strip() for l in lines]
     else:

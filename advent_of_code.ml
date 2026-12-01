@@ -21,6 +21,8 @@ let get_input year day =
 ;;
 
 
+
+
 let write_solution (sol: int) = 
 	let f = open_out "bla.txt" in begin
 		output_string f (string_of_int sol);

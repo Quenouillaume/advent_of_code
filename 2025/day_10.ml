@@ -19,7 +19,7 @@ let r2 (l: bool list): int =
 let efficient_presses (objective: bool list) (buts: int list list) (volts: int list) =
     let n = 1 lsl (List.length objective) in
     let p = List.length buts in
-    (* t j i k = best way to make i using only j first switchs  *)
+    (* t j i = best way to make i using only j first switchs  *)
     let t = Array.make_matrix (p+1) n (p+1) in
     for j = 0 to p do
         t.(j).(0) <-0
@@ -83,6 +83,19 @@ let all_presses (len: int) (buts: int list array): int list list array =
 
 let find_best_presses (volts: int array) (buts: int list array): (int * int array) option =
     let all_presses_tab = all_presses (Array.length volts) buts in
+
+    let is_trivial j =
+        Array.for_all (fun l -> List.mem j l) buts
+    in
+    let trivials = List.init (Array.length volts) (fun j -> (j, is_trivial j))
+        |> List.filter (snd)
+    in
+    if trivials <> [] then begin
+        let j = List.hd trivials |> fst in
+        Some (volts.(j), [||])
+    end else
+
+
 
     let get_all_presses (objective: bool array) =
         all_presses_tab.(objective |> Array.to_list |> r2) 
